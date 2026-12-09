@@ -1,21 +1,20 @@
-ï»¿@echo off
-chcp 65001 >nul
+@echo off
 cd /d "%~dp0"
-title èƒ¡è¯Œå¤åˆé€‰è‚¡
+title ºúÖß¸´ºÏÑ¡¹É
 echo.
-echo èƒ¡è¯Œå¤åˆé€‰è‚¡
-echo æµè§ˆå™¨å°†æ‰“å¼€ http://127.0.0.1:8765/
-echo å…³é—­æœ¬çª—å£å³åœæ­¢æœåŠ¡ã€‚
+echo ºúÖß¸´ºÏÑ¡¹É
+echo ä¯ÀÀÆ÷½«´ò¿ª http://127.0.0.1:8765/
+echo ¹Ø±Õ±¾´°¿Ú¼´Í£Ö¹·şÎñ¡£
 echo.
 where python >nul 2>&1
-if %errorlevel%==0 (
-  python app.py
-) else (
+if errorlevel 1 (
   py -3 app.py
+) else (
+  python app.py
 )
 if errorlevel 1 (
   echo.
-  echo å¯åŠ¨å¤±è´¥ã€‚è¯·å…ˆåœ¨è¿™ä¸ªæ–‡ä»¶å¤¹æ‰“å¼€ç»ˆç«¯ï¼Œæ‰§è¡Œï¼š
+  echo Æô¶¯Ê§°Ü¡£ÇëÏÈÔÚÕâ¸öÎÄ¼ş¼Ğ´ò¿ªÖÕ¶Ë£¬Ö´ĞĞ£º
   echo python -m pip install -r requirements.txt
   echo.
   pause
