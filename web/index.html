@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>胡诌复合选股</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"></div>
+  <div class="lattice" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="brand">
+      <div class="sigil" aria-hidden="true"><i></i><i></i></div>
+      <div>
+        <p class="eyebrow">LOCAL DESK · 127.0.0.1</p>
+        <h1>胡诌复合选股</h1>
+        <p class="lead">同一组行情，两套规则分开计算。EXPMA 回踩和单阳不破各自出结果。</p>
+      </div>
+    </div>
+    <div class="meters">
+      <div class="meter"><span>状态</span><strong id="phase">待命</strong></div>
+      <div class="meter"><span>进度</span><strong id="counts">—</strong></div>
+      <div class="meter teal"><span>EXPMA</span><strong id="n-expma">0</strong></div>
+      <div class="meter amber"><span>单阳不破</span><strong id="n-yang">0</strong></div>
+    </div>
+  </header>
+
+  <form id="scan-form">
+    <section class="glass shared">
+      <div class="shared-head">
+        <h2>行情</h2>
+        <p>默认值与原来两个技能一致。首次全市场大约 20–25 分钟，同一交易日再跑走缓存。</p>
+      </div>
+      <div class="shared-grid">
+        <label>数据源
+          <select name="source">
+            <option value="baostock" selected>BaoStock（默认）</option>
+            <option value="akshare">AKShare</option>
+            <option value="web">网页接口（容易被风控）</option>
+          </select>
+        </label>
+        <label>请求间隔（秒）
+          <input name="interval" type="number" min="0.1" step="0.1" value="0.3">
+        </label>
+        <label>只扫前 N 只
+          <input name="limit" type="number" min="0" step="1" value="0">
+        </label>
+        <label>市值上限（亿）
+          <input name="max_mktcap_yi" type="number" min="1" step="1" value="300">
+        </label>
+        <label>股价上限（元）
+          <input name="max_price" type="number" min="1" step="1" value="50">
+        </label>
+        <div class="checks">
+          <label><input type="checkbox" name="offline"> 只用本地缓存</label>
+          <label><input type="checkbox" name="no_cache"> 忽略缓存重拉</label>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" id="run">开始扫描</button>
+        <button type="button" id="stop" disabled>停止</button>
+      </div>
+      <p class="hint">0 表示全市场。网页源不按市值过滤。</p>
+    </section>
+
+    <div class="param-grid">
+      <section class="glass board teal">
+        <div class="board-head">
+          <div>
+            <p class="kicker">STRATEGY 01</p>
+            <h2>EXPMA 回踩</h2>
+          </div>
+          <label class="toggle"><input type="checkbox" name="run_expma" checked><span>参与扫描</span></label>
+        </div>
+        <div class="grid2">
+          <label>EMA2 上方容差（%）
+            <input name="ema2_tol_pct" type="number" min="0" step="0.1" value="2">
+          </label>
+          <label>EMA1 容差（%）
+            <input name="ema1_tol_pct" type="number" min="0" step="0.1" value="1">
+          </label>
+          <label>最大回调（交易日）
+            <input name="max_pullback" type="number" min="1" step="1" value="10">
+          </label>
+          <label>阶段最小涨幅（%）
+            <input name="expma_min_rise" type="number" min="0" step="1" value="20">
+          </label>
+          <label>最少涨停次数
+            <input name="min_limit_ups" type="number" min="1" step="1" value="1">
+          </label>
+        </div>
+      </section>
+
+      <section class="glass board amber">
+        <div class="board-head">
+          <div>
+            <p class="kicker">STRATEGY 02</p>
+            <h2>单阳不破</h2>
+          </div>
+          <label class="toggle"><input type="checkbox" name="run_yang" checked><span>参与扫描</span></label>
+        </div>
+        <label>运行模式
+          <select name="stage">
+            <option value="both" selected>过顶确认 + 潜伏</option>
+            <option value="confirm">只看过顶确认</option>
+            <option value="watch">只看潜伏</option>
+          </select>
+        </label>
+        <div class="grid2">
+          <label>首阳实体涨幅（%）
+            <input name="body_min" type="number" min="0" step="0.5" value="5">
+          </label>
+          <label>首阳量比
+            <input name="first_vol_ratio" type="number" min="0" step="0.1" value="1.5">
+          </label>
+          <label>横盘缩量上限
+            <input name="consol_vol_ratio" type="number" min="0.1" step="0.05" value="0.7">
+          </label>
+          <label>过顶量比下限
+            <input name="break_vol_ratio" type="number" min="0" step="0.1" value="0.8">
+          </label>
+          <label>突破幅度上限（%）
+            <input name="break_pct_max" type="number" min="0" step="0.5" value="5">
+          </label>
+          <label>确认笔偏移（0–1）
+            <input name="confirm_offset" type="number" min="0" max="1" step="1" value="0">
+          </label>
+          <label>评分下限
+            <input name="min_score" type="number" min="0" step="1" value="60">
+          </label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" name="loose_low"> 只看收盘不破首阳低点</label>
+        </div>
+        <details>
+          <summary>更多单阳参数</summary>
+          <div class="grid2">
+            <label>首阳量比上限
+              <input name="first_vol_max" type="number" min="1" step="0.5" value="8">
+            </label>
+            <label>横盘最少根数
+              <input name="consol_min" type="number" min="1" step="1" value="3">
+            </label>
+            <label>横盘偏好上限
+              <input name="consol_max" type="number" min="1" step="1" value="7">
+            </label>
+            <label>横盘硬上限
+              <input name="consol_hard" type="number" min="1" step="1" value="9">
+            </label>
+            <label>确认笔实体（%）
+              <input name="break_body_min" type="number" min="0" step="0.5" value="3">
+            </label>
+            <label>首阳前涨幅（%）
+              <input name="yang_min_rise" type="number" min="0" step="1" value="0">
+            </label>
+            <label>粘合度上限（%）
+              <input name="consol_adhesion_max" type="number" min="0" step="0.5" value="3">
+            </label>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" name="require_consol_adhesion"> 横盘粘合作为硬过滤</label>
+          </div>
+        </details>
+      </section>
+    </div>
+  </form>
+
+  <section class="glass progress" id="progress">
+    <div class="progress-head">
+      <strong id="message">参数保持原技能默认。点开始扫描后，两套结果在下面分开出现。</strong>
+    </div>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+    <pre id="log" hidden></pre>
+    <div id="files-all" class="files"></div>
+  </section>
+
+  <section class="result-grid">
+    <article class="glass board teal" data-board="expma">
+      <div class="board-head">
+        <div>
+          <p class="kicker">EXPMA</p>
+          <h2>回踩结果</h2>
+        </div>
+        <input class="query" data-query="expma" type="search" placeholder="代码或名称" aria-label="筛选 EXPMA 结果">
+      </div>
+      <div class="files" data-files="expma"></div>
+      <div class="table-wrap">
+        <table>
+          <thead data-head="expma"></thead>
+          <tbody data-body="expma"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" data-page="expma" data-dir="-1">上一页</button>
+        <span data-label="expma">暂无结果</span>
+        <button type="button" data-page="expma" data-dir="1">下一页</button>
+      </div>
+      <div class="detail" data-detail="expma">
+        <p class="hint">点一行，展开这只股票的全部字段。</p>
+      </div>
+    </article>
+
+    <article class="glass board amber" data-board="single_yang">
+      <div class="board-head">
+        <div>
+          <p class="kicker">单阳不破</p>
+          <h2>N 字结果</h2>
+        </div>
+        <input class="query" data-query="single_yang" type="search" placeholder="代码或名称" aria-label="筛选单阳不破结果">
+      </div>
+      <div class="files" data-files="single_yang"></div>
+      <div class="table-wrap">
+        <table>
+          <thead data-head="single_yang"></thead>
+          <tbody data-body="single_yang"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" data-page="single_yang" data-dir="-1">上一页</button>
+        <span data-label="single_yang">暂无结果</span>
+        <button type="button" data-page="single_yang" data-dir="1">下一页</button>
+      </div>
+      <div class="detail" data-detail="single_yang">
+        <p class="hint">点一行，展开这只股票的全部字段。</p>
+      </div>
+    </article>
+  </section>
+
+  <p class="disclaimer">只做技术形态筛选，不是投资建议。行情来自第三方，不保证完整。数据只留在本机 output 目录。</p>
+  <script src="/app.js"></script>
+</body>
+</html>

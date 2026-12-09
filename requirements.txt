@@ -1,0 +1,6 @@
+# 建议 Python 3.10 及以上。页面本身只用标准库。
+# BaoStock（证券宝）0.9.4，BSD 许可
+baostock==0.9.4
+openpyxl==3.1.5
+# 备用行情源，--source akshare 或页面里选 AKShare 时使用
+akshare>=1.14.0

@@ -1,0 +1,196 @@
+# HuZhou Composite Screener (胡诌复合选股)
+
+[简体中文](README.md) | English
+
+> ## Disclaimer — read before use
+>
+> - This project is **for personal learning, technical research and entertainment only**. It is **not investment advice, a recommendation, a solicitation, or a basis for any buy/sell decision**.
+> - The program outputs **technical pattern screening results**, not buy or sell signals. The stock market involves risk; make your own independent judgment and consult a qualified professional when needed.
+> - The authors and contributors **do not warrant the accuracy, completeness, timeliness or suitability** of the data, and **assume no liability** for any direct or indirect loss arising from the use or inability to use this project.
+> - Market data comes from third-party services and **the copyright belongs to the respective providers**. This project does not bundle, distribute, resell, or publicly disclose any market data. Users must comply with the terms of service of the relevant providers.
+> - Do not use this project for any unlawful purpose. Do not redistribute, resell, leak or publicly disclose cached market data or result files.
+
+A local A-share pattern screener. It runs the EXPMA pullback rules and the single-yang-unbroken rules in **one scan**: the stock list and forward-adjusted daily bars are fetched **once**, then each rule is applied on its own and writes its own result. The two result sets are **not merged**.
+
+Start it from a desktop shortcut, a local web page, or the command line. The page listens only on `127.0.0.1`. It is not a remote server.
+
+## 1. Strategy
+
+The selection rules match the two original projects. Defaults on the page are the same defaults those projects used.
+
+### 1.1 Shared pre-filters
+
+| Condition | Default | Description |
+|-----------|---------|-------------|
+| Market segment | Exclude STAR Market and Beijing Stock Exchange | Code-prefix filter |
+| Risk stocks | Exclude ST / *ST / delisting | Name and data-source ST flags |
+| Market cap | < CNY 30 billion (300 亿元) | Applied before the K-line fetch for BaoStock / AKShare |
+| Latest price | < CNY 50 | Applied before the K-line fetch |
+
+Change them on the page, or with `--max-mktcap` (unit: CNY 10,000 / `万元`) and `--max-price`. The web fallback's market-cap field does not use a stable unit, so that source filters only by board, ST status, and price. Note: `1 亿元 = CNY 100 million`, so `300 亿元 = CNY 30 billion`.
+
+### 1.2 EXPMA pullback
+
+Finds stocks that rallied with at least one limit-up and are pulling back without a close below the matched average.
+
+1. The swing high is the highest high in the latest 150 trading days.
+2. The run-up starts at the lowest low in the 60 sessions before that high. Default minimum gain is 20%.
+3. The run-up must contain at least one limit-up (main board 9.8%, ChiNext 19.8%).
+4. The pullback is at most 10 trading days by default. Days 11–12 stay as a watchlist row; longer pullbacks are dropped.
+5. Two parallel groups; either one is enough:
+   - **EMA2**: latest close is 0 to +2% above EMA2, and no close in the pullback is below that day's EMA2.
+   - **EMA1**: latest close is about 0 to +1% from EMA1, and no close in the pullback is below that day's EMA1.
+   - Both together are labelled `EMA1+EMA2`.
+6. EMA1 is 12 days and EMA2 is 50 days. The score only sorts the EXPMA table.
+
+### 1.3 Single yang unbroken
+
+Finds an N-shaped continuation: a heavy bullish bar, then a contracted-volume pause that does not break that bar's low, then a volume-backed close through the prior high. The default stage `both` emits two modes, distinguished by `运行模式`:
+
+- **Breakout confirmed** (`过顶确认`): a bullish close above both the spike high and the consolidation ceiling, breakout at most 5%, and the breakout is within the latest trading day (or the previous one).
+- **Waiting** (`潜伏待突破`): still consolidating, and the latest close has not taken out the spike high.
+
+Hard filters also require that the pause does not trade through the spike close or high, that the latest close is above MA20, and that the composite score is at least 60. Rows below the score floor are omitted.
+
+## 2. Data source and compliance
+
+- **Primary source: BaoStock (证券宝)**. Free, no registration, server protocol rather than a web scraper. K-lines are forward-adjusted daily bars.
+- **Backup source: AKShare**. Use it when BaoStock is unavailable. The list and market cap come from an Eastmoney spot snapshot; K-lines are forward-adjusted daily bars.
+- **Web fallback**: Sina/Eastmoney lists plus Eastmoney/Tencent K-lines. Use it only when both sources above fail. These endpoints rate-limit frequent requests.
+- **Request spacing**: every real request waits at least **0.3 seconds**. Widen the gap on the page or with `--interval`. Do not set it to 0.
+- **Update cadence**: BaoStock daily bars are T+1 and are usually stored after about 17:30 China time. A run during market hours normally sees the previous trading day as the latest bar.
+- **Cache**: K-lines live in `output/.cache/`. A cache file is fresh when its last bar date matches the latest trading day. A second run on the same day skips fresh names. Cache files are excluded by `.gitignore`.
+- **Data compliance**: market data belongs to its providers. This repository ships no market data. Do not resell, distribute, or publish caches or result files.
+
+## 3. Installation
+
+Python 3.10 or newer is required (development used Python 3.13).
+
+```bash
+git clone <repository-url> huzhou-composite-stock-screener
+cd huzhou-composite-stock-screener
+python -m pip install -r requirements.txt
+```
+
+`requirements.txt` pins `baostock==0.9.4` and `openpyxl==3.1.5`, and asks for `akshare>=1.14.0`. pandas and numpy are installed by pip. AKShare is optional if you stay on BaoStock, and required if you switch to that source.
+
+## 4. Usage
+
+### 4.1 Shortcut (recommended on Windows)
+
+Double-click either of these:
+
+- The desktop shortcut **胡诌复合选股**, if you created one
+- `启动选股.bat` in the repository root
+
+The script starts the local page and tries to open a browser. Leave the console window open. Closing it stops the server.
+
+If Python reports a missing module, install dependencies once from the repository root:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 4.2 Local page
+
+From the repository root:
+
+```bash
+python app.py
+```
+
+The browser opens `http://127.0.0.1:8765/`. The server binds to loopback only. Other machines on the network cannot open it.
+
+```bash
+python app.py --port 8765          # change the port; if 8765 is busy, the next free port is used
+python app.py --no-browser         # do not open a browser
+```
+
+Page defaults match the original projects: BaoStock, 0.3s between requests, the full market (`N = 0`), market cap below CNY 30 billion, price below CNY 50; EXPMA tolerances 2% / 1%, pullback of 10 days, run-up of 20%, at least one limit-up; single-yang stage “confirm + watch”, spike body 5%, volume ratio 1.5, score floor 60. The two result tables sit side by side.
+
+The first full-market scan takes about **20–40 minutes**, depending on the network. A later run on the same trading day uses the cache and usually finishes in seconds. **Stop** ends the current scan and keeps K-lines already written to the cache.
+
+> **Excel / WPS users should download the `.xlsx`.** Its code column is text, so a leading zero in `002187` stays. Opening a CSV in a spreadsheet and saving it can strip that zero.
+
+### 4.3 Command line
+
+To run without the page:
+
+```bash
+python screen.py
+```
+
+One fetch, both rules. Files are written under `output/`:
+
+- `expma_screen_<timestamp>.csv` / `.json` / `.xlsx`
+- `single_yang_<timestamp>.csv` / `.json` / `.xlsx`
+- `composite_<timestamp>.json` (both lists in one file; they stay separate lists)
+
+```bash
+python screen.py --limit 100                 # scan only the first 100 names
+python screen.py --offline                   # local cache only, no network
+python screen.py --no-cache                  # ignore cache and refetch
+python screen.py --source akshare            # use AKShare
+python screen.py --source web                # web fallback, last resort
+python screen.py --interval 1                # wait 1 second between requests
+python screen.py --no-yang                   # EXPMA only
+python screen.py --no-expma                  # single-yang only
+python screen.py --ema2-tol 0.025            # EMA2 positive-deviation cap to +2.5%
+python screen.py --expma-min-rise 30         # EXPMA run-up of at least 30%
+python screen.py --min-limit-ups 2           # at least two limit-ups in the run-up
+python screen.py --stage watch               # single-yang waiting names only
+python screen.py --stage confirm             # single-yang confirmed breakouts only
+python screen.py --min-score 70              # single-yang score floor 70
+python screen.py --max-mktcap 2000000        # market-cap ceiling CNY 20 billion (unit: CNY 10,000)
+python screen.py --max-price 30              # price ceiling CNY 30
+python screen.py --help                      # list every option
+```
+
+### 4.4 Offline mode
+
+Check **local cache only** on the page, or pass `--offline`. No network requests are made. The program reads the list and K-lines already stored in `output/.cache/`. Run online once before the first offline session.
+
+## 5. Output fields
+
+Column names in the files are Chinese. The two strategies do not share a schema.
+
+EXPMA columns you will see first: 代码 (code), 名称 (name), 最新价 (last price), 总市值(亿) (market cap, CNY 100 million), 状态 (status), 命中组 (matched group), 回踩偏离% (touch deviation), 阶段涨幅% (run-up gain), 涨停次数 (limit-up count), 回调交易日 (pullback days), 评分 (score). `命中` is a hit. `备选(回调超10日)` is the 11–12 day watchlist.
+
+Single-yang columns you will see first: 代码, 名称, 最新价, 状态, 运行模式 (run mode), 形态分级 (grade), 首阳日 (spike date), 横盘根数 (pause length), 横盘缩量比 (volume contraction), 突破幅度% (breakout size), 防守位(首阳低点) (spike-low defense), 评分. `过顶确认` and `潜伏待突破` are two modes, not a combined verdict on one stock.
+
+Scores order the rows, and for single-yang they also apply the output floor. **They are not a measure of investment value.**
+
+## 6. Project structure
+
+```text
+.
+├── README.md                # Chinese documentation
+├── README_EN.md             # English documentation
+├── LICENSE                  # MIT license and third-party notice
+├── requirements.txt         # Python dependencies
+├── 启动选股.bat             # Windows double-click launcher
+├── app.py                   # Local page entry point
+├── screen.py                # Command-line entry point
+├── strategies/
+│   ├── expma.py             # EXPMA pullback rules
+│   └── single_yang.py       # Single-yang rules
+├── scripts/
+│   ├── engine.py            # One fetch, two independent passes
+│   ├── baostock_source.py   # BaoStock source
+│   ├── akshare_source.py    # AKShare backup source
+│   ├── web_source.py        # Web fallback
+│   ├── export_results.py    # CSV / JSON / XLSX
+│   └── rate_limit.py        # Request throttle
+├── web/                     # Local page
+└── output/                  # Results and cache (not committed)
+```
+
+## 7. License and final notice
+
+The project code is released under the [MIT License](LICENSE). The pattern logic comes from the two sibling projects; see LICENSE for those copyright lines. Third-party packages (BaoStock, AKShare, openpyxl, pandas, numpy, and others) keep their own licenses and are installed with pip.
+
+> **Final reminder**: this project is a technical-pattern learning tool, not an investment advisory product. Any trading based on its output is entirely at the user's own risk. Do not distribute, resell, or leak market-data caches, result files, or third-party data.
+
+---
+
+*Once more: for learning and entertainment only. Not investment advice.*
