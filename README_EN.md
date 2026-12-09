@@ -66,13 +66,20 @@ Hard filters also require that the pause does not trade through the spike close 
 
 Python 3.10 or newer is required (development used Python 3.13).
 
+On Windows, double-click `启动选股.bat`. It creates a `.venv` inside the project and installs the dependencies below. That environment stays on the machine and is not committed.
+
+You can also prepare it yourself:
+
 ```bash
 git clone https://github.com/Larry-Lau-Official/huzhou-composite-stock-screener.git
 cd huzhou-composite-stock-screener
-python -m pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-`requirements.txt` pins `baostock==0.9.4` and `openpyxl==3.1.5`, and asks for `akshare>=1.14.0`. pandas and numpy are installed by pip. AKShare is optional if you stay on BaoStock, and required if you switch to that source.
+On macOS or Linux, use `.venv/bin/python -m pip install -r requirements.txt` for the last line.
+
+`requirements.txt` pins `baostock==0.9.4` and `openpyxl==3.1.5`, and asks for `akshare>=1.14.0`. pandas and numpy are installed by pip. AKShare is optional if you stay on BaoStock, and required if you switch to that source. The page uses BaoStock by default.
 
 ## 4. Usage
 
@@ -83,27 +90,21 @@ Double-click either of these:
 - The desktop shortcut **胡诌复合选股**, if you created one
 - `启动选股.bat` in the repository root
 
-The script starts the local page and tries to open a browser. Leave the console window open. Closing it stops the server.
-
-If Python reports a missing module, install dependencies once from the repository root:
-
-```bash
-python -m pip install -r requirements.txt
-```
+The script checks that the project `.venv` has the dependencies, then starts the local page and tries to open a browser. Leave the console window open. Closing it stops the server. The first double-click can take a few extra minutes while it downloads packages.
 
 ### 4.2 Local page
 
-From the repository root:
+From the repository root, use the project virtual environment. Another Python on the machine may not have these packages installed:
 
 ```bash
-python app.py
+.venv\Scripts\python app.py
 ```
 
 The browser opens `http://127.0.0.1:8765/`. The server binds to loopback only. Other machines on the network cannot open it.
 
 ```bash
-python app.py --port 8765          # change the port; if 8765 is busy, the next free port is used
-python app.py --no-browser         # do not open a browser
+.venv\Scripts\python app.py --port 8765     # change the port; if 8765 is busy, the next free port is used
+.venv\Scripts\python app.py --no-browser    # do not open a browser
 ```
 
 Page defaults match the original projects: BaoStock, 0.3s between requests, the full market (`N = 0`), market cap below CNY 30 billion, price below CNY 50; EXPMA tolerances 2% / 1%, pullback of 10 days, run-up of 20%, at least one limit-up; single-yang stage “confirm + watch”, spike body 5%, volume ratio 1.5, score floor 60. The two result tables sit side by side.
@@ -114,10 +115,10 @@ The first full-market scan takes about **20–40 minutes**, depending on the net
 
 ### 4.3 Command line
 
-To run without the page:
+To run without the page, replace `python` below with `.venv\Scripts\python` on Windows, or `.venv/bin/python` on macOS and Linux:
 
 ```bash
-python screen.py
+.venv\Scripts\python screen.py
 ```
 
 One fetch, both rules. Files are written under `output/`:

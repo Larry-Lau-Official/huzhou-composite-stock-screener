@@ -66,13 +66,20 @@
 
 需要 Python 3.10 及以上（开发验证环境为 Python 3.13）。
 
+Windows 下双击 `启动选股.bat` 会在项目目录创建 `.venv`，并安装下面的依赖。这个环境只留在本机，不会提交到仓库。
+
+也可以手动准备：
+
 ```bash
 git clone https://github.com/Larry-Lau-Official/huzhou-composite-stock-screener.git
 cd huzhou-composite-stock-screener
-python -m pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-`requirements.txt` 声明 `baostock==0.9.4`、`openpyxl==3.1.5` 与 `akshare>=1.14.0`。pandas / numpy 由 pip 一并安装。只用 BaoStock 时也可以不装 AKShare，但那样就不能切换到 AKShare 源。
+macOS / Linux 把最后一行换成 `.venv/bin/python -m pip install -r requirements.txt`。
+
+`requirements.txt` 声明 `baostock==0.9.4`、`openpyxl==3.1.5` 与 `akshare>=1.14.0`。pandas / numpy 由 pip 一并安装。只用 BaoStock 时也可以不装 AKShare，但那样就不能切换到 AKShare 源。页面默认使用 BaoStock。
 
 ## 四、使用
 
@@ -83,27 +90,21 @@ Windows 下双击下面任一入口：
 - 桌面快捷方式 **胡诌复合选股**（若已创建）
 - 仓库根目录的 `启动选股.bat`
 
-脚本会启动本机页面，并尝试打开浏览器。黑色命令行窗口要留着；关掉它，服务就停了。
-
-若提示找不到模块，先在仓库根目录执行一次：
-
-```bash
-python -m pip install -r requirements.txt
-```
+脚本会先确认项目里的 `.venv` 已安装依赖，再启动本机页面并尝试打开浏览器。黑色命令行窗口要留着；关掉它，服务就停了。第一次双击如果要下载依赖，会多等几分钟。
 
 ### 2. 本机页面
 
-在仓库根目录执行：
+在仓库根目录执行。请用项目虚拟环境里的解释器，不要用系统里另一个没装依赖的 Python：
 
 ```bash
-python app.py
+.venv\Scripts\python app.py
 ```
 
 浏览器打开 `http://127.0.0.1:8765/`。服务只绑定本机，同一台电脑上的浏览器可以访问，局域网其他设备不能访问。
 
 ```bash
-python app.py --port 8765          # 换端口；若 8765 被占用，会自动尝试后面的端口
-python app.py --no-browser         # 不自动打开浏览器
+.venv\Scripts\python app.py --port 8765     # 换端口；若 8765 被占用，会自动尝试后面的端口
+.venv\Scripts\python app.py --no-browser    # 不自动打开浏览器
 ```
 
 页面上的默认值与原技能一致：BaoStock、请求间隔 0.3 秒、全市场（N = 0）、市值 300 亿、股价 50 元；EXPMA 容差 2% / 1%、回调 10 日、阶段涨幅 20%、至少 1 次涨停；单阳不破为「过顶确认 + 潜伏」、首阳实体 5%、量比 1.5、评分下限 60。两套结果左右分开显示。
@@ -114,10 +115,10 @@ python app.py --no-browser         # 不自动打开浏览器
 
 ### 3. 命令行
 
-不打开页面时，在仓库根目录执行：
+不打开页面时，在仓库根目录执行。下面的 `python` 都换成 `.venv\Scripts\python`（macOS / Linux 为 `.venv/bin/python`）：
 
 ```bash
-python screen.py
+.venv\Scripts\python screen.py
 ```
 
 一次取数，两套规则一起算。结果写到 `output/`：
