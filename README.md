@@ -67,7 +67,7 @@
 需要 Python 3.10 及以上（开发验证环境为 Python 3.13）。
 
 ```bash
-git clone <仓库地址> huzhou-composite-stock-screener
+git clone https://github.com/Larry-Lau-Official/huzhou-composite-stock-screener.git
 cd huzhou-composite-stock-screener
 python -m pip install -r requirements.txt
 ```

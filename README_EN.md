@@ -67,7 +67,7 @@ Hard filters also require that the pause does not trade through the spike close 
 Python 3.10 or newer is required (development used Python 3.13).
 
 ```bash
-git clone <repository-url> huzhou-composite-stock-screener
+git clone https://github.com/Larry-Lau-Official/huzhou-composite-stock-screener.git
 cd huzhou-composite-stock-screener
 python -m pip install -r requirements.txt
 ```
