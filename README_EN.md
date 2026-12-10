@@ -41,7 +41,7 @@ Finds stocks that rallied with at least one limit-up and are pulling back withou
    - **EMA2**: latest close is 0 to +2% above EMA2, and no close in the pullback is below that day's EMA2.
    - **EMA1**: latest close is about 0 to +1% from EMA1, and no close in the pullback is below that day's EMA1.
    - Both together are labelled `EMA1+EMA2`.
-6. EMA1 is 12 days and EMA2 is 50 days. The score only sorts the EXPMA table.
+6. EMA1 is 12 days and EMA2 is 50 days. The composite score must be at least 60; rows below the floor are omitted.
 
 ### 1.3 Single yang unbroken
 
@@ -141,7 +141,7 @@ python screen.py --expma-min-rise 30         # EXPMA run-up of at least 30%
 python screen.py --min-limit-ups 2           # at least two limit-ups in the run-up
 python screen.py --stage watch               # single-yang waiting names only
 python screen.py --stage confirm             # single-yang confirmed breakouts only
-python screen.py --min-score 70              # single-yang score floor 70
+python screen.py --min-score 70              # EXPMA and single-yang score floor 70
 python screen.py --max-mktcap 2000000        # market-cap ceiling CNY 20 billion (unit: CNY 10,000)
 python screen.py --max-price 30              # price ceiling CNY 30
 python screen.py --help                      # list every option

@@ -11,6 +11,7 @@ DEFAULT_CFG = {
     "min_rise": 20.0,
     "rise_window": 60,
     "min_limit_ups": 1,
+    "min_score": 60.0,
     "lookback": 150,
     "min_bars": 120,
     "cache_hours": 20,
@@ -119,6 +120,8 @@ def analyze(stock: dict, bars: list[dict], cfg: dict) -> dict | None:
     vol_shrink = (pb_vol / up_vol) if up_vol > 0 else 1.0
     if vol_shrink < 0.8:
         score += 8
+    if score < cfg["min_score"]:
+        return None
 
     return {
         "代码": stock["code"],

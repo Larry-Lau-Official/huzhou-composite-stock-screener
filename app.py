@@ -141,6 +141,7 @@ def payload_from_form(data: dict) -> dict:
             "max_pullback": int(num("max_pullback", 10)),
             "min_rise": num("expma_min_rise", 20),
             "min_limit_ups": int(num("min_limit_ups", 1)),
+            "min_score": num("min_score", 60),
         },
         "yang": {
             "stage": data.get("stage") or "both",

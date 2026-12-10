@@ -51,7 +51,8 @@ def main() -> int:
     parser.add_argument("--yang-min-rise", type=float, default=0)
     parser.add_argument("--require-consol-adhesion", action="store_true")
     parser.add_argument("--consol-adhesion-max", type=float, default=3)
-    parser.add_argument("--min-score", type=float, default=60)
+    parser.add_argument("--min-score", type=float, default=60,
+                        help="EXPMA 与单阳不破的评分下限，低于此分不输出")
     args = parser.parse_args()
     if args.no_expma and args.no_yang:
         print("至少保留一个策略", file=sys.stderr)
@@ -73,6 +74,7 @@ def main() -> int:
             "max_pullback": args.max_pullback,
             "min_rise": args.expma_min_rise,
             "min_limit_ups": args.min_limit_ups,
+            "min_score": args.min_score,
         },
         "yang": {
             "stage": args.stage,

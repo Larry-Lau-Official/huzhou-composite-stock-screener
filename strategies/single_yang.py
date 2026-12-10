@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""单阳不破 N 字接力。判定与 single-yang-unbroken-screener 保持一致。"""
+"""单阳不破 N 字接力。结构判定与 single-yang-unbroken-screener 一致，另加信号日 MA20 线形资格。"""
 from __future__ import annotations
 
 DEFAULT_CFG = {
@@ -36,8 +36,19 @@ FIELDS = [
     "横盘起日", "横盘止日", "横盘根数", "横盘最低价", "横盘缩量比",
     "横盘粘合度%", "四线粘合度%", "粘合等级", "横盘阳线数", "箱体上沿",
     "防守位(首阳低点)", "确认日", "确认实体涨幅%", "确认量比", "突破幅度%",
-    "MA20向上", "评分",
+    "MA20向上", "MA20形态", "MA20_5日斜率%", "MA20_20日涨幅%", "评分",
 ]
+
+# 信号日 MA20 资格线，单位是百分数。顺序：先剔除向下和过陡，再接受两条线形。
+_CHG5_DOWN = -0.5
+_CHG20_DOWN = -1.5
+_CHG5_STEEP = 1.5
+_CHG20_STEEP = 6.0
+_CHG20_UP_MIN = 0.5
+_UP_R_MIN = 0.5
+_FLAT_CHG20 = 1.5
+_FLAT_CHG5 = 0.5
+_FLAT_AMP = 2.0
 
 
 def sma(values: list[float], period: int) -> list[float | None]:
@@ -53,6 +64,67 @@ def sma(values: list[float], period: int) -> list[float | None]:
 
 def limit_threshold(code: str) -> float:
     return 19.8 if code.startswith(("300", "301")) else 9.8
+
+
+def _linreg(values: list[float]) -> tuple[float, float]:
+    """时间序列一元线性回归。返回 (斜率, 相关系数 R)。走平则 R 为 0。"""
+    n = len(values)
+    sum_x = (n - 1) * n / 2.0
+    sum_y = sum(values)
+    sum_xx = (n - 1) * n * (2 * n - 1) / 6.0
+    sum_xy = sum(i * y for i, y in enumerate(values))
+    sum_yy = sum(y * y for y in values)
+    den_x = n * sum_xx - sum_x * sum_x
+    den_y = n * sum_yy - sum_y * sum_y
+    num = n * sum_xy - sum_x * sum_y
+    if den_x <= 0:
+        return 0.0, 0.0
+    slope = num / den_x
+    if den_y <= 1e-12:
+        return slope, 0.0
+    r = num / (den_x * den_y) ** 0.5
+    if r > 1.0:
+        r = 1.0
+    elif r < -1.0:
+        r = -1.0
+    return slope, r
+
+
+def ma20_shape(ma20: list[float | None]) -> dict | None:
+    """信号日 MA20 是否像图中两条线之一。
+
+    窗口是最近 21 个均线点（20 个交易日，含两端）。不合格返回 None。
+    近 5 日斜率 ≤ -0.5% 的边界归入向下，不归入横盘。
+    """
+    if len(ma20) < 21:
+        return None
+    window = ma20[-21:]
+    if any(v is None or v <= 0 for v in window):
+        return None
+    last = float(window[-1])
+    prev5 = float(ma20[-6])
+    prev20 = float(window[0])
+    chg5 = (last / prev5 - 1.0) * 100.0
+    chg20 = (last / prev20 - 1.0) * 100.0
+    mean = sum(float(v) for v in window) / len(window)
+    amp = (max(float(v) for v in window) - min(float(v) for v in window)) / mean * 100.0
+    slope, r = _linreg([float(v) for v in window])
+
+    if chg5 <= _CHG5_DOWN or chg20 <= _CHG20_DOWN:
+        return None
+    if chg5 >= _CHG5_STEEP or chg20 >= _CHG20_STEEP:
+        return None
+    if _CHG20_UP_MIN <= chg20 < _CHG20_STEEP and slope > 0 and r >= _UP_R_MIN:
+        label = "震荡向上"
+    elif abs(chg20) <= _FLAT_CHG20 and abs(chg5) <= _FLAT_CHG5 and amp <= _FLAT_AMP:
+        label = "横盘"
+    else:
+        return None
+    return {
+        "MA20形态": label,
+        "MA20_5日斜率%": round(chg5, 2),
+        "MA20_20日涨幅%": round(chg20, 2),
+    }
 
 
 def analyze(stock: dict, bars: list[dict], cfg: dict) -> dict | None:
@@ -78,6 +150,9 @@ def analyze(stock: dict, bars: list[dict], cfg: dict) -> dict | None:
     stage = cfg["stage"]
 
     if cfg["ma20_latest_required"] and (ma20[-1] is None or close[-1] <= ma20[-1]):
+        return None
+    shape = ma20_shape(ma20)
+    if shape is None:
         return None
 
     offset = min(max(int(cfg.get("confirm_offset", 0)), 0), cfg["confirm_offset_max"])
@@ -275,6 +350,9 @@ def analyze(stock: dict, bars: list[dict], cfg: dict) -> dict | None:
                 "MA20向上": ("是" if ma20[-1] is not None
                              and ma20[max(0, n - 6)] is not None
                              and ma20[-1] > ma20[max(0, n - 6)] else "否"),
+                "MA20形态": shape["MA20形态"],
+                "MA20_5日斜率%": shape["MA20_5日斜率%"],
+                "MA20_20日涨幅%": shape["MA20_20日涨幅%"],
                 "评分": round(score, 1),
                 "_first_high": round(high[i], 2),
             }
