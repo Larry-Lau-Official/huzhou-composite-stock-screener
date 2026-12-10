@@ -19,11 +19,60 @@ for path in (SCRIPTS, ROOT):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-from engine import OUT_DIR, execute, fresh_progress  # noqa: E402
+from engine import OUT_DIR, Runner, fresh_progress  # noqa: E402
 
 _FILE_RE = re.compile(
     r"(expma_screen|single_yang|ma520|overlap|composite)_\d{8}_\d{6}\.(csv|json|xlsx)"
 )
+
+
+def latest_saved_results() -> dict:
+    """没有内存中的扫描时，用 output 里最新一份复合结果。"""
+    empty = {"expma": [], "single_yang": [], "ma520": [], "files": {}}
+    try:
+        names = os.listdir(OUT_DIR)
+    except OSError:
+        return empty
+    composites = sorted(
+        name for name in names
+        if name.startswith("composite_") and _FILE_RE.fullmatch(name)
+    )
+    if not composites:
+        return empty
+    latest = composites[-1]
+    stamp = latest[len("composite_"):-len(".json")]
+    try:
+        with open(os.path.join(OUT_DIR, latest), encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except (OSError, json.JSONDecodeError, UnicodeError):
+        return empty
+    if not isinstance(payload, dict):
+        return empty
+    files: dict = {"composite_json": latest}
+    stems = {
+        "expma": "expma_screen",
+        "single_yang": "single_yang",
+        "ma520": "ma520",
+    }
+    for key, stem in stems.items():
+        group = {}
+        for ext in ("csv", "json", "xlsx"):
+            fname = f"{stem}_{stamp}.{ext}"
+            if _FILE_RE.fullmatch(fname) and os.path.isfile(os.path.join(OUT_DIR, fname)):
+                group[ext] = fname
+        if group:
+            files[key] = group
+
+    def rows(key: str) -> list:
+        value = payload.get(key) or []
+        return value if isinstance(value, list) else []
+
+    return {
+        "expma": rows("expma"),
+        "single_yang": rows("single_yang"),
+        "ma520": rows("ma520"),
+        "files": files,
+    }
 
 
 class Job:
@@ -34,6 +83,27 @@ class Job:
         self.runner = None
         self.thread: threading.Thread | None = None
         self.starting = False
+        self._remember_saved()
+
+    def _remember_saved(self) -> None:
+        saved = latest_saved_results()
+        if not saved.get("files"):
+            return
+        expma = saved["expma"]
+        yang = saved["single_yang"]
+        ma520 = saved["ma520"]
+        self.progress.update({
+            "state": "done",
+            "phase": "完成",
+            "message": (
+                f"EXPMA {len(expma)} 只，单阳不破 {len(yang)} 行，"
+                f"520战法 {len(ma520)} 只。结果在 output/"
+            ),
+            "expma_count": len(expma),
+            "yang_count": len(yang),
+            "ma520_count": len(ma520),
+            "files": saved["files"],
+        })
 
     def busy(self) -> bool:
         return self.starting or (self.thread is not None and self.thread.is_alive())
@@ -47,15 +117,13 @@ class Job:
             self.progress = fresh_progress()
             self.progress["state"] = "running"
             self.progress["message"] = "正在启动"
-            self.runner = None
-            progress = self.progress
-            cancel = self.cancel
+            # 扫描一开始就挂上，页面轮询才能读到正在累积的结果。
+            self.runner = Runner(self.progress, self.lock, self.cancel)
+            runner = self.runner
 
         def target() -> None:
             try:
-                runner = execute(raw, progress, self.lock, cancel)
-                with self.lock:
-                    self.runner = runner
+                runner.run(raw)
             finally:
                 with self.lock:
                     self.starting = False
@@ -69,13 +137,11 @@ class Job:
             return json.loads(json.dumps(self.progress, ensure_ascii=False))
 
     def results(self) -> dict:
-        runner = self.runner
-        if runner is None:
-            with self.lock:
-                runner = self.runner
-        if runner is None:
-            return {"expma": [], "single_yang": [], "ma520": [], "files": {}}
-        return runner.snapshot_results()
+        with self.lock:
+            runner = self.runner
+        if runner is not None:
+            return runner.snapshot_results()
+        return latest_saved_results()
 
 
 JOB = Job()

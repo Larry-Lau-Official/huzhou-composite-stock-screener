@@ -22,6 +22,9 @@ const view = {
 let results = { expma: [], single_yang: [], ma520: [], files: {} };
 let pollTimer = 0;
 let resultTimer = 0;
+let scanGen = 0;
+let resultSeq = 0;
+let lastStatus = null;
 
 function esc(value) {
   return String(value).replace(/[&<>"']/g, (ch) => ({
@@ -155,26 +158,74 @@ function renderStatus(status) {
   document.body.classList.toggle("running", running);
 }
 
-async function refreshResults() {
-  const response = await fetch("/api/results");
-  if (!response.ok) return;
-  results = await response.json();
-  renderTables();
-  renderFiles(results.files || {});
+function tally(payload) {
+  return {
+    expma: (payload.expma || []).length,
+    yang: (payload.single_yang || []).length,
+    ma520: (payload.ma520 || []).length,
+  };
 }
 
-async function poll() {
-  const response = await fetch("/api/status");
-  if (!response.ok) return;
+function matchesStatus(payload, status) {
+  if (!status || status.state === "running") return true;
+  const got = tally(payload);
+  return got.expma === (status.expma_count || 0)
+    && got.yang === (status.yang_count || 0)
+    && got.ma520 === (status.ma520_count || 0);
+}
+
+async function refreshResults() {
+  const seq = ++resultSeq;
+  let response;
+  try {
+    response = await fetch("/api/results");
+  } catch (_err) {
+    return false;
+  }
+  if (!response.ok || seq !== resultSeq) return false;
+  let payload;
+  try {
+    payload = await response.json();
+  } catch (_err) {
+    return false;
+  }
+  if (seq !== resultSeq) return false;
+  // 扫描结束前发出的空响应会晚到，不能把已经写好的表格盖掉。
+  if (lastStatus && !matchesStatus(payload, lastStatus) && tally(payload).expma + tally(payload).yang + tally(payload).ma520 === 0) {
+    const expected = (lastStatus.expma_count || 0) + (lastStatus.yang_count || 0) + (lastStatus.ma520_count || 0);
+    if (expected > 0) return false;
+  }
+  results = payload;
+  renderTables();
+  renderFiles(results.files || {});
+  return matchesStatus(payload, lastStatus);
+}
+
+async function poll(gen) {
+  let response;
+  try {
+    response = await fetch("/api/status");
+  } catch (_err) {
+    if (gen === scanGen) pollTimer = window.setTimeout(() => poll(gen), 1000);
+    return;
+  }
+  if (gen !== scanGen || !response.ok) {
+    if (gen === scanGen) pollTimer = window.setTimeout(() => poll(gen), 1000);
+    return;
+  }
   const status = await response.json();
+  if (gen !== scanGen) return;
+  lastStatus = status;
   renderStatus(status);
   if (status.state === "running") {
-    pollTimer = window.setTimeout(poll, 1000);
+    pollTimer = window.setTimeout(() => poll(gen), 1000);
     return;
   }
   window.clearInterval(resultTimer);
   resultTimer = 0;
-  await refreshResults();
+  let shown = await refreshResults();
+  if (gen !== scanGen) return;
+  if (!shown) shown = await refreshResults();
 }
 
 async function applyDefaults() {
@@ -221,10 +272,14 @@ form.addEventListener("submit", async (event) => {
   view.expma.selected = -1;
   view.single_yang.selected = -1;
   view.ma520.selected = -1;
+  scanGen += 1;
+  const gen = scanGen;
   window.clearTimeout(pollTimer);
   window.clearInterval(resultTimer);
-  poll();
-  resultTimer = window.setInterval(refreshResults, 3000);
+  poll(gen);
+  resultTimer = window.setInterval(() => {
+    if (gen === scanGen) refreshResults();
+  }, 3000);
 });
 
 stopBtn.addEventListener("click", () => {
@@ -260,4 +315,4 @@ document.querySelectorAll("[data-body]").forEach((body) => {
   });
 });
 
-applyDefaults().then(poll);
+applyDefaults().then(() => poll(scanGen));
