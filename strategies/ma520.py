@@ -8,11 +8,13 @@ DEFAULT_CFG = {
     "decline_pct": 8.0,
     "small_min": 3,
     "small_amp": 3.0,
-    "small_chg": 1.5,
-    "ma5_flat": 0.2,
+    "small_chg": 2.0,
+    "ma5_flat": 0.5,
+    "ma20_max": 0.3,
     "gap_max": 2.0,
+    "gap_entry_max": 4.0,
     "vol_shrink": 0.8,
-    "min_score": 60.0,
+    "min_score": 50.0,
     "min_bars": 120,
     "cache_hours": 20,
     "max_mktcap": 3000000.0,
@@ -22,7 +24,7 @@ DEFAULT_CFG = {
 FIELDS = [
     "代码", "名称", "最新价", "最新涨幅%", "总市值(亿)", "状态",
     "小K根数", "小K起日", "小K止日", "大阴日", "下跌幅度%",
-    "MA5", "MA20", "偏离%", "MA5_3日波动%", "MA20_5日涨幅%",
+    "MA5", "MA20", "偏离%", "小K前偏离%", "MA5_3日波动%", "MA20_5日涨幅%",
     "缩量比", "信号日阳线", "收盘站上MA5", "防守位", "评分",
 ]
 
@@ -117,7 +119,14 @@ def analyze(stock: dict, bars: list[dict], cfg: dict) -> dict | None:
         return None
 
     ma20_chg = _pct(float(ma20[-1]), float(ma20[-6]))
-    if ma20_chg is None or ma20_chg > 0:
+    if ma20_chg is None or ma20_chg > cfg["ma20_max"]:
+        return None
+    entry = start - 1
+    if ma5[entry] is None or ma20[entry] is None or ma20[entry] <= 0:
+        return None
+    gap_entry = (float(ma20[entry]) - float(ma5[entry])) / float(ma20[entry]) * 100.0
+    # 小 K 开始前还离得很远，说明这段小 K 是在快速贴线，剩下的空间已经不大。
+    if gap_entry > cfg["gap_entry_max"]:
         return None
     gap = (float(ma20[-1]) - float(ma5[-1])) / float(ma20[-1]) * 100.0
     if gap <= 0 or gap > cfg["gap_max"]:
@@ -157,6 +166,7 @@ def analyze(stock: dict, bars: list[dict], cfg: dict) -> dict | None:
         "MA5": round(float(ma5[-1]), 2),
         "MA20": round(float(ma20[-1]), 2),
         "偏离%": round(gap, 2),
+        "小K前偏离%": round(gap_entry, 2),
         "MA5_3日波动%": round(ma5_wave, 3),
         "MA20_5日涨幅%": round(ma20_chg, 2),
         "缩量比": round(vol_ratio, 2) if vol_ratio is not None else None,

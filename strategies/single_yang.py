@@ -22,7 +22,7 @@ DEFAULT_CFG = {
     "consol_adhesion_max": 3.0,
     "require_consol_adhesion": False,
     "consol_adhesion_bonus": True,
-    "min_score": 60.0,
+    "min_score": 50.0,
     "lookback": 150,
     "min_bars": 120,
     "cache_hours": 20,
@@ -42,7 +42,7 @@ FIELDS = [
 # 信号日 MA20 资格线，单位是百分数。顺序：先剔除向下和过陡，再接受两条线形。
 _CHG5_DOWN = -0.5
 _CHG20_DOWN = -1.5
-_CHG5_STEEP = 1.5
+_CHG5_STEEP = 3.0
 _CHG20_STEEP = 6.0
 _CHG20_UP_MIN = 0.5
 _UP_R_MIN = 0.5

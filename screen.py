@@ -35,7 +35,8 @@ def main() -> int:
     parser.add_argument("--big-body", type=float, default=-3, help="520 大阴实体阈值，单位百分点")
     parser.add_argument("--decline-pct", type=float, default=8, help="520 下跌幅度下限，单位百分点")
     parser.add_argument("--small-amp", type=float, default=3, help="520 小K振幅上限，单位百分点")
-    parser.add_argument("--small-chg", type=float, default=1.5, help="520 小K涨跌幅上限，单位百分点")
+    parser.add_argument("--small-chg", type=float, default=2, help="520 小K涨跌幅上限，单位百分点")
+    parser.add_argument("--gap-entry-max", type=float, default=4, help="520 小K开始前偏离上限，单位百分点")
     parser.add_argument("--ema2-tol", type=float, default=0.02)
     parser.add_argument("--ema1-tol", type=float, default=0.01)
     parser.add_argument("--max-pullback", type=int, default=10)
@@ -57,7 +58,7 @@ def main() -> int:
     parser.add_argument("--yang-min-rise", type=float, default=0)
     parser.add_argument("--require-consol-adhesion", action="store_true")
     parser.add_argument("--consol-adhesion-max", type=float, default=3)
-    parser.add_argument("--min-score", type=float, default=60,
+    parser.add_argument("--min-score", type=float, default=50,
                         help="三套策略的评分下限，低于此分不输出")
     args = parser.parse_args()
     if args.no_expma and args.no_yang and args.no_ma520:
@@ -108,6 +109,7 @@ def main() -> int:
             "decline_pct": args.decline_pct,
             "small_amp": args.small_amp,
             "small_chg": args.small_chg,
+            "gap_entry_max": args.gap_entry_max,
             "min_score": args.min_score,
         },
     }

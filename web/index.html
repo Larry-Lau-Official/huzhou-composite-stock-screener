@@ -54,6 +54,9 @@
         <label>股价上限（元）
           <input name="max_price" type="number" min="1" step="1" value="50">
         </label>
+        <label>评分下限（三套共用）
+          <input name="min_score" type="number" min="0" step="1" value="50">
+        </label>
         <div class="checks">
           <label><input type="checkbox" name="offline"> 只用本地缓存</label>
           <label><input type="checkbox" name="no_cache"> 忽略缓存重拉</label>
@@ -128,9 +131,6 @@
           <label>确认笔偏移（0–1）
             <input name="confirm_offset" type="number" min="0" max="1" step="1" value="0">
           </label>
-          <label>评分下限（三套策略）
-            <input name="min_score" type="number" min="0" step="1" value="60">
-          </label>
         </div>
         <div class="checks">
           <label><input type="checkbox" name="loose_low"> 只看收盘不破首阳低点</label>
@@ -174,7 +174,7 @@
           </div>
           <label class="toggle"><input type="checkbox" name="run_ma520" checked><span>参与扫描</span></label>
         </div>
-        <p class="hint">大阴下跌后连续小阴小阳，5 日线走平拐头，即将上穿 20 日线。</p>
+        <p class="hint">大阴下跌后连续小阴小阳。小 K 开始前 5 日线已经靠近 20 日线，再走平拐头、即将上穿。</p>
         <div class="grid2">
           <label>偏离上限（%）
             <input name="gap_max" type="number" min="0.1" step="0.1" value="2">
@@ -189,7 +189,10 @@
             <input name="small_amp" type="number" min="0.1" step="0.1" value="3">
           </label>
           <label>小K涨跌幅上限（%）
-            <input name="small_chg" type="number" min="0.1" step="0.1" value="1.5">
+            <input name="small_chg" type="number" min="0.1" step="0.1" value="2">
+          </label>
+          <label>小K前偏离上限（%）
+            <input name="gap_entry_max" type="number" min="0.1" step="0.1" value="4">
           </label>
         </div>
       </section>

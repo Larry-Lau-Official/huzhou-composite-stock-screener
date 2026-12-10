@@ -11,7 +11,7 @@ DEFAULT_CFG = {
     "min_rise": 20.0,
     "rise_window": 60,
     "min_limit_ups": 1,
-    "min_score": 60.0,
+    "min_score": 50.0,
     "lookback": 150,
     "min_bars": 120,
     "cache_hours": 20,

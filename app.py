@@ -97,7 +97,8 @@ def form_defaults() -> dict:
         "big_body": -3,
         "decline_pct": 8,
         "small_amp": 3,
-        "small_chg": 1.5,
+        "small_chg": 2,
+        "gap_entry_max": 4,
         "ema2_tol_pct": 2,
         "ema1_tol_pct": 1,
         "max_pullback": 10,
@@ -119,7 +120,7 @@ def form_defaults() -> dict:
         "yang_min_rise": 0,
         "consol_adhesion_max": 3,
         "require_consol_adhesion": False,
-        "min_score": 60,
+        "min_score": 50,
     }
 
 
@@ -148,7 +149,7 @@ def payload_from_form(data: dict) -> dict:
             "max_pullback": int(num("max_pullback", 10)),
             "min_rise": num("expma_min_rise", 20),
             "min_limit_ups": int(num("min_limit_ups", 1)),
-            "min_score": num("min_score", 60),
+            "min_score": num("min_score", 50),
         },
         "yang": {
             "stage": data.get("stage") or "both",
@@ -167,15 +168,16 @@ def payload_from_form(data: dict) -> dict:
             "min_rise": num("yang_min_rise", 0),
             "consol_adhesion_max": num("consol_adhesion_max", 3),
             "require_consol_adhesion": bool(data.get("require_consol_adhesion")),
-            "min_score": num("min_score", 60),
+            "min_score": num("min_score", 50),
         },
         "ma520": {
             "gap_max": num("gap_max", 2),
             "big_body": num("big_body", -3),
             "decline_pct": num("decline_pct", 8),
             "small_amp": num("small_amp", 3),
-            "small_chg": num("small_chg", 1.5),
-            "min_score": num("min_score", 60),
+            "small_chg": num("small_chg", 2),
+            "gap_entry_max": num("gap_entry_max", 4),
+            "min_score": num("min_score", 50),
         },
     }
 

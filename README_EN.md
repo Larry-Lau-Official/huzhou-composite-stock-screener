@@ -41,7 +41,7 @@ Finds stocks that rallied with at least one limit-up and are pulling back withou
    - **EMA2**: latest close is 0 to +2% above EMA2, and no close in the pullback is below that day's EMA2.
    - **EMA1**: latest close is about 0 to +1% from EMA1, and no close in the pullback is below that day's EMA1.
    - Both together are labelled `EMA1+EMA2`.
-6. EMA1 is 12 days and EMA2 is 50 days. The composite score must be at least 60; rows below the floor are omitted.
+6. EMA1 is 12 days and EMA2 is 50 days. The composite score must be at least 50; rows below the floor are omitted.
 
 ### 1.3 Single yang unbroken
 
@@ -50,19 +50,20 @@ Finds an N-shaped continuation: a heavy bullish bar, then a contracted-volume pa
 - **Breakout confirmed** (`过顶确认`): a bullish close above both the spike high and the consolidation ceiling, breakout at most 5%, and the breakout is within the latest trading day (or the previous one).
 - **Waiting** (`潜伏待突破`): still consolidating, and the latest close has not taken out the spike high.
 
-Hard filters also require that the pause does not trade through the spike close or high, that the latest close is above MA20, and that the composite score is at least 60. Rows below the score floor are omitted.
+Hard filters also require that the pause does not trade through the spike close or high, and that the latest close is above MA20. MA20 itself must match one of two shapes: a gentle rise (20-session gain from 0.5% to 6%, upward fit, correlation at least 0.5), or a flat line (20-session change within 1.5%, 5-session change within 0.5%, and amplitude within 2%). A 5-session gain of 3% or more, or a 20-session gain of 6% or more, is too steep and is removed. A 5-session drop of 0.5% or more, or a 20-session drop of 1.5% or more, is still falling and is removed. The composite score must be at least 50. Rows below the score floor are omitted.
 
 ### 1.4 520 method (5-day and 20-day averages)
 
 Finds a stock after a decline led by a long bearish candle: several small candles at the low, with the 5-day average flattening and then turning up toward a 20-day average that is still flat or falling. The buy-point shape is the 5-day average about to cross above the 20-day average, not the cross itself. On the sketch, the lower line is MA5 and the upper line is MA20.
 
 1. In the 20 sessions before the small candles, at least one bearish bar has a body of -3% or lower, and the close at the end of that window is at least 8% below the window's highest close.
-2. The latest bars include at least three consecutive small candles: range at most 3%, and both the close-to-close change and the candle body at most 1.5% in absolute value.
+2. The latest bars include at least three consecutive small candles: range at most 3%, and both the close-to-close change and the candle body at most 2% in absolute value.
 3. The lows of those small candles do not break the lowest low from the bearish bar through the day before the small candles.
-4. The average absolute daily change of MA5 over the last three sessions is at most 0.2%, and MA5 today is above yesterday, which is above the day before.
-5. MA20's change over the last five sessions is zero or negative.
-6. MA5 is still below MA20, and the gap `(MA20 - MA5) / MA20` is greater than 0 and at most 2%.
-7. A pass starts at 60 points. Extra points apply when the small candles are at most 0.8 times the prior 20-day average volume, the signal day is bullish, or the close is back above MA5. Rows scored under 60 are omitted.
+4. The average absolute daily change of MA5 over the last three sessions is at most 0.5%, and MA5 today is above yesterday, which is above the day before.
+5. MA20's change over the last five sessions is at most 0.3%, so the line is still flat or falling.
+6. On the session before the small candles, the MA5 gap to MA20 is at most 4%. The small candles have to form near the line. A name that is still 6–8 points away and then closes that gap during the small candles is removed.
+7. On the latest bar, MA5 is still below MA20, and the gap `(MA20 - MA5) / MA20` is greater than 0 and at most 2%.
+8. A pass starts at 60 points. Extra points apply when the small candles are at most 0.8 times the prior 20-day average volume, the signal day is bullish, or the close is back above MA5. Rows scored under 50 are omitted.
 
 ## 2. Data source and compliance
 
@@ -119,7 +120,7 @@ The browser opens `http://127.0.0.1:8765/`. The server binds to loopback only. O
 .venv\Scripts\python app.py --no-browser    # do not open a browser
 ```
 
-Page defaults: BaoStock, 0.3s between requests, the full market (`N = 0`), market cap below CNY 30 billion, price below CNY 50; EXPMA tolerances 2% / 1%, pullback of 10 days, run-up of 20%, at least one limit-up; single-yang stage “confirm + watch”, spike body 5%, volume ratio 1.5; 520 gap cap 2%, bearish body -3%, decline 8%, small-bar range 3%, small-bar change 1.5%. All three strategies use a score floor of 60. The three result tables are separate.
+Page defaults: BaoStock, 0.3s between requests, the full market (`N = 0`), market cap below CNY 30 billion, price below CNY 50; EXPMA tolerances 2% / 1%, pullback of 10 days, run-up of 20%, at least one limit-up; single-yang stage “confirm + watch”, spike body 5%, volume ratio 1.5; 520 gap cap 2%, pre-small-bar gap cap 4%, bearish body -3%, decline 8%, small-bar range 3%, small-bar change 2%. The score floor sits in the market-data section, applies to all three strategies, and defaults to 50. The three result tables are separate.
 
 The first full-market scan takes about **20–40 minutes**, depending on the network. A later run on the same trading day uses the cache and usually finishes in seconds. **Stop** ends the current scan and keeps K-lines already written to the cache.
 
@@ -172,9 +173,9 @@ Column names in the files are Chinese. The three strategies do not share a schem
 
 EXPMA columns you will see first: 代码 (code), 名称 (name), 最新价 (last price), 总市值(亿) (market cap, CNY 100 million), 状态 (status), 命中组 (matched group), 回踩偏离% (touch deviation), 阶段涨幅% (run-up gain), 涨停次数 (limit-up count), 回调交易日 (pullback days), 评分 (score). `命中` is a hit. `备选(回调超10日)` is the 11–12 day watchlist.
 
-Single-yang columns you will see first: 代码, 名称, 最新价, 状态, 运行模式 (run mode), 形态分级 (grade), 首阳日 (spike date), 横盘根数 (pause length), 横盘缩量比 (volume contraction), 突破幅度% (breakout size), 防守位(首阳低点) (spike-low defense), 评分. `过顶确认` and `潜伏待突破` are two modes, not a combined verdict on one stock.
+Single-yang columns you will see first: 代码, 名称, 最新价, 状态, 运行模式 (run mode), 形态分级 (grade), MA20形态 (MA20 shape: gentle rise or flat), MA20_5日斜率% (5-session MA20 change), MA20_20日涨幅% (20-session MA20 change), 首阳日 (spike date), 横盘根数 (pause length), 横盘缩量比 (volume contraction), 突破幅度% (breakout size), 防守位(首阳低点) (spike-low defense), 评分. `过顶确认` and `潜伏待突破` are two modes, not a combined verdict on one stock.
 
-520 columns you will see first: 代码, 名称, 最新价, 状态, 小K根数 (small-bar count), 偏离% (gap, MA5 still below MA20), MA5, MA20, 下跌幅度% (decline), 大阴日 (bearish-bar date), 评分.
+520 columns you will see first: 代码, 名称, 最新价, 状态, 小K根数 (small-bar count), 偏离% (latest gap, MA5 still below MA20), 小K前偏离% (gap on the day before the small candles), MA5, MA20, 下跌幅度% (decline), 大阴日 (bearish-bar date), 评分.
 
 Scores order the rows and are the output floor for all three strategies. **They are not a measure of investment value.**
 
