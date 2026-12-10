@@ -16,7 +16,7 @@
       <div>
         <p class="eyebrow">LOCAL DESK · 127.0.0.1</p>
         <h1>胡诌复合选股</h1>
-        <p class="lead">同一组行情，两套规则分开计算。EXPMA 回踩和单阳不破各自出结果。</p>
+        <p class="lead">同一组行情，三套规则分开计算。EXPMA 回踩、单阳不破和 520 战法各自出结果。</p>
       </div>
     </div>
     <div class="meters">
@@ -24,6 +24,7 @@
       <div class="meter"><span>进度</span><strong id="counts">—</strong></div>
       <div class="meter teal"><span>EXPMA</span><strong id="n-expma">0</strong></div>
       <div class="meter amber"><span>单阳不破</span><strong id="n-yang">0</strong></div>
+      <div class="meter violet"><span>520战法</span><strong id="n-ma520">0</strong></div>
     </div>
   </header>
 
@@ -127,7 +128,7 @@
           <label>确认笔偏移（0–1）
             <input name="confirm_offset" type="number" min="0" max="1" step="1" value="0">
           </label>
-          <label>评分下限（EXPMA 与单阳）
+          <label>评分下限（三套策略）
             <input name="min_score" type="number" min="0" step="1" value="60">
           </label>
         </div>
@@ -164,12 +165,40 @@
           </div>
         </details>
       </section>
+
+      <section class="glass board violet">
+        <div class="board-head">
+          <div>
+            <p class="kicker">STRATEGY 03</p>
+            <h2>520 战法</h2>
+          </div>
+          <label class="toggle"><input type="checkbox" name="run_ma520" checked><span>参与扫描</span></label>
+        </div>
+        <p class="hint">大阴下跌后连续小阴小阳，5 日线走平拐头，即将上穿 20 日线。</p>
+        <div class="grid2">
+          <label>偏离上限（%）
+            <input name="gap_max" type="number" min="0.1" step="0.1" value="2">
+          </label>
+          <label>大阴实体（%）
+            <input name="big_body" type="number" max="0" step="0.5" value="-3">
+          </label>
+          <label>下跌幅度下限（%）
+            <input name="decline_pct" type="number" min="0" step="1" value="8">
+          </label>
+          <label>小K振幅上限（%）
+            <input name="small_amp" type="number" min="0.1" step="0.1" value="3">
+          </label>
+          <label>小K涨跌幅上限（%）
+            <input name="small_chg" type="number" min="0.1" step="0.1" value="1.5">
+          </label>
+        </div>
+      </section>
     </div>
   </form>
 
   <section class="glass progress" id="progress">
     <div class="progress-head">
-      <strong id="message">参数保持原技能默认。点开始扫描后，两套结果在下面分开出现。</strong>
+      <strong id="message">参数保持默认。点开始扫描后，三套结果在下面分开出现。</strong>
     </div>
     <div class="bar" aria-hidden="true"><span id="bar"></span></div>
     <pre id="log" hidden></pre>
@@ -223,6 +252,31 @@
         <button type="button" data-page="single_yang" data-dir="1">下一页</button>
       </div>
       <div class="detail" data-detail="single_yang">
+        <p class="hint">点一行，展开这只股票的全部字段。</p>
+      </div>
+    </article>
+
+    <article class="glass board violet" data-board="ma520">
+      <div class="board-head">
+        <div>
+          <p class="kicker">520 战法</p>
+          <h2>即将上穿</h2>
+        </div>
+        <input class="query" data-query="ma520" type="search" placeholder="代码或名称" aria-label="筛选 520 战法结果">
+      </div>
+      <div class="files" data-files="ma520"></div>
+      <div class="table-wrap">
+        <table>
+          <thead data-head="ma520"></thead>
+          <tbody data-body="ma520"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" data-page="ma520" data-dir="-1">上一页</button>
+        <span data-label="ma520">暂无结果</span>
+        <button type="button" data-page="ma520" data-dir="1">下一页</button>
+      </div>
+      <div class="detail" data-detail="ma520">
         <p class="hint">点一行，展开这只股票的全部字段。</p>
       </div>
     </article>

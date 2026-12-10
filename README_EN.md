@@ -10,13 +10,13 @@
 > - Market data comes from third-party services and **the copyright belongs to the respective providers**. This project does not bundle, distribute, resell, or publicly disclose any market data. Users must comply with the terms of service of the relevant providers.
 > - Do not use this project for any unlawful purpose. Do not redistribute, resell, leak or publicly disclose cached market data or result files.
 
-A local A-share pattern screener. It runs the EXPMA pullback rules and the single-yang-unbroken rules in **one scan**: the stock list and forward-adjusted daily bars are fetched **once**, then each rule is applied on its own and writes its own result. The two result sets are **not merged**.
+A local A-share pattern screener. It runs the EXPMA pullback rules, the single-yang-unbroken rules, and the 520 moving-average rules in **one scan**: the stock list and forward-adjusted daily bars are fetched **once**, then each rule is applied on its own and writes its own result. The three result sets are **not merged**.
 
 Start it from a desktop shortcut, a local web page, or the command line. The page listens only on `127.0.0.1`. It is not a remote server.
 
 ## 1. Strategy
 
-The selection rules match the two original projects. Defaults on the page are the same defaults those projects used.
+The first two rule sets match the original projects. The 520 method is a third rule set added in this repository. All three share the pre-filters and the score floor.
 
 ### 1.1 Shared pre-filters
 
@@ -51,6 +51,18 @@ Finds an N-shaped continuation: a heavy bullish bar, then a contracted-volume pa
 - **Waiting** (`潜伏待突破`): still consolidating, and the latest close has not taken out the spike high.
 
 Hard filters also require that the pause does not trade through the spike close or high, that the latest close is above MA20, and that the composite score is at least 60. Rows below the score floor are omitted.
+
+### 1.4 520 method (5-day and 20-day averages)
+
+Finds a stock after a decline led by a long bearish candle: several small candles at the low, with the 5-day average flattening and then turning up toward a 20-day average that is still flat or falling. The buy-point shape is the 5-day average about to cross above the 20-day average, not the cross itself. On the sketch, the lower line is MA5 and the upper line is MA20.
+
+1. In the 20 sessions before the small candles, at least one bearish bar has a body of -3% or lower, and the close at the end of that window is at least 8% below the window's highest close.
+2. The latest bars include at least three consecutive small candles: range at most 3%, and both the close-to-close change and the candle body at most 1.5% in absolute value.
+3. The lows of those small candles do not break the lowest low from the bearish bar through the day before the small candles.
+4. The average absolute daily change of MA5 over the last three sessions is at most 0.2%, and MA5 today is above yesterday, which is above the day before.
+5. MA20's change over the last five sessions is zero or negative.
+6. MA5 is still below MA20, and the gap `(MA20 - MA5) / MA20` is greater than 0 and at most 2%.
+7. A pass starts at 60 points. Extra points apply when the small candles are at most 0.8 times the prior 20-day average volume, the signal day is bullish, or the close is back above MA5. Rows scored under 60 are omitted.
 
 ## 2. Data source and compliance
 
@@ -107,7 +119,7 @@ The browser opens `http://127.0.0.1:8765/`. The server binds to loopback only. O
 .venv\Scripts\python app.py --no-browser    # do not open a browser
 ```
 
-Page defaults match the original projects: BaoStock, 0.3s between requests, the full market (`N = 0`), market cap below CNY 30 billion, price below CNY 50; EXPMA tolerances 2% / 1%, pullback of 10 days, run-up of 20%, at least one limit-up; single-yang stage “confirm + watch”, spike body 5%, volume ratio 1.5, score floor 60. The two result tables sit side by side.
+Page defaults: BaoStock, 0.3s between requests, the full market (`N = 0`), market cap below CNY 30 billion, price below CNY 50; EXPMA tolerances 2% / 1%, pullback of 10 days, run-up of 20%, at least one limit-up; single-yang stage “confirm + watch”, spike body 5%, volume ratio 1.5; 520 gap cap 2%, bearish body -3%, decline 8%, small-bar range 3%, small-bar change 1.5%. All three strategies use a score floor of 60. The three result tables are separate.
 
 The first full-market scan takes about **20–40 minutes**, depending on the network. A later run on the same trading day uses the cache and usually finishes in seconds. **Stop** ends the current scan and keeps K-lines already written to the cache.
 
@@ -121,11 +133,12 @@ To run without the page, replace `python` below with `.venv\Scripts\python` on W
 .venv\Scripts\python screen.py
 ```
 
-One fetch, both rules. Files are written under `output/`:
+One fetch, three rules. Files are written under `output/`:
 
 - `expma_screen_<timestamp>.csv` / `.json` / `.xlsx`
 - `single_yang_<timestamp>.csv` / `.json` / `.xlsx`
-- `composite_<timestamp>.json` (both lists in one file; they stay separate lists)
+- `ma520_<timestamp>.csv` / `.json` / `.xlsx`
+- `composite_<timestamp>.json` (three lists in one file; they stay separate lists)
 
 ```bash
 python screen.py --limit 100                 # scan only the first 100 names
@@ -134,14 +147,16 @@ python screen.py --no-cache                  # ignore cache and refetch
 python screen.py --source akshare            # use AKShare
 python screen.py --source web                # web fallback, last resort
 python screen.py --interval 1                # wait 1 second between requests
-python screen.py --no-yang                   # EXPMA only
-python screen.py --no-expma                  # single-yang only
+python screen.py --no-yang                   # skip single-yang
+python screen.py --no-expma                  # skip EXPMA
+python screen.py --no-ma520                  # skip the 520 method
 python screen.py --ema2-tol 0.025            # EMA2 positive-deviation cap to +2.5%
 python screen.py --expma-min-rise 30         # EXPMA run-up of at least 30%
 python screen.py --min-limit-ups 2           # at least two limit-ups in the run-up
 python screen.py --stage watch               # single-yang waiting names only
 python screen.py --stage confirm             # single-yang confirmed breakouts only
-python screen.py --min-score 70              # EXPMA and single-yang score floor 70
+python screen.py --min-score 70              # score floor 70 for all three strategies
+python screen.py --gap-max 1.5               # 520 gap cap 1.5%
 python screen.py --max-mktcap 2000000        # market-cap ceiling CNY 20 billion (unit: CNY 10,000)
 python screen.py --max-price 30              # price ceiling CNY 30
 python screen.py --help                      # list every option
@@ -153,13 +168,15 @@ Check **local cache only** on the page, or pass `--offline`. No network requests
 
 ## 5. Output fields
 
-Column names in the files are Chinese. The two strategies do not share a schema.
+Column names in the files are Chinese. The three strategies do not share a schema.
 
 EXPMA columns you will see first: 代码 (code), 名称 (name), 最新价 (last price), 总市值(亿) (market cap, CNY 100 million), 状态 (status), 命中组 (matched group), 回踩偏离% (touch deviation), 阶段涨幅% (run-up gain), 涨停次数 (limit-up count), 回调交易日 (pullback days), 评分 (score). `命中` is a hit. `备选(回调超10日)` is the 11–12 day watchlist.
 
 Single-yang columns you will see first: 代码, 名称, 最新价, 状态, 运行模式 (run mode), 形态分级 (grade), 首阳日 (spike date), 横盘根数 (pause length), 横盘缩量比 (volume contraction), 突破幅度% (breakout size), 防守位(首阳低点) (spike-low defense), 评分. `过顶确认` and `潜伏待突破` are two modes, not a combined verdict on one stock.
 
-Scores order the rows, and for single-yang they also apply the output floor. **They are not a measure of investment value.**
+520 columns you will see first: 代码, 名称, 最新价, 状态, 小K根数 (small-bar count), 偏离% (gap, MA5 still below MA20), MA5, MA20, 下跌幅度% (decline), 大阴日 (bearish-bar date), 评分.
+
+Scores order the rows and are the output floor for all three strategies. **They are not a measure of investment value.**
 
 ## 6. Project structure
 
@@ -174,9 +191,10 @@ Scores order the rows, and for single-yang they also apply the output floor. **T
 ├── screen.py                # Command-line entry point
 ├── strategies/
 │   ├── expma.py             # EXPMA pullback rules
-│   └── single_yang.py       # Single-yang rules
+│   ├── single_yang.py       # Single-yang rules
+│   └── ma520.py             # 520 moving-average rules
 ├── scripts/
-│   ├── engine.py            # One fetch, two independent passes
+│   ├── engine.py            # One fetch, three independent passes
 │   ├── baostock_source.py   # BaoStock source
 │   ├── akshare_source.py    # AKShare backup source
 │   ├── web_source.py        # Web fallback

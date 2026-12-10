@@ -22,7 +22,7 @@ for path in (SCRIPTS, ROOT):
 from engine import OUT_DIR, execute, fresh_progress  # noqa: E402
 
 _FILE_RE = re.compile(
-    r"(expma_screen|single_yang|overlap|composite)_\d{8}_\d{6}\.(csv|json|xlsx)"
+    r"(expma_screen|single_yang|ma520|overlap|composite)_\d{8}_\d{6}\.(csv|json|xlsx)"
 )
 
 
@@ -74,7 +74,7 @@ class Job:
             with self.lock:
                 runner = self.runner
         if runner is None:
-            return {"expma": [], "single_yang": [], "files": {}}
+            return {"expma": [], "single_yang": [], "ma520": [], "files": {}}
         return runner.snapshot_results()
 
 
@@ -92,6 +92,12 @@ def form_defaults() -> dict:
         "max_price": 50,
         "run_expma": True,
         "run_yang": True,
+        "run_ma520": True,
+        "gap_max": 2,
+        "big_body": -3,
+        "decline_pct": 8,
+        "small_amp": 3,
+        "small_chg": 1.5,
         "ema2_tol_pct": 2,
         "ema1_tol_pct": 1,
         "max_pullback": 10,
@@ -135,6 +141,7 @@ def payload_from_form(data: dict) -> dict:
         "max_price": num("max_price", 50),
         "run_expma": bool(data.get("run_expma", True)),
         "run_yang": bool(data.get("run_yang", True)),
+        "run_ma520": bool(data.get("run_ma520", True)),
         "expma": {
             "ema2_tol": num("ema2_tol_pct", 2) / 100,
             "ema1_tol": num("ema1_tol_pct", 1) / 100,
@@ -160,6 +167,14 @@ def payload_from_form(data: dict) -> dict:
             "min_rise": num("yang_min_rise", 0),
             "consol_adhesion_max": num("consol_adhesion_max", 3),
             "require_consol_adhesion": bool(data.get("require_consol_adhesion")),
+            "min_score": num("min_score", 60),
+        },
+        "ma520": {
+            "gap_max": num("gap_max", 2),
+            "big_body": num("big_body", -3),
+            "decline_pct": num("decline_pct", 8),
+            "small_amp": num("small_amp", 3),
+            "small_chg": num("small_chg", 1.5),
             "min_score": num("min_score", 60),
         },
     }

@@ -7,6 +7,7 @@ __pycache__/
 output/.cache/
 output/expma_screen_*
 output/single_yang_*
+output/ma520_*
 output/composite_*
 output/overlap_*
 output/sina_quotes.json

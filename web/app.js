@@ -1,11 +1,13 @@
 const COLUMNS = {
   expma: ["代码", "名称", "最新价", "总市值(亿)", "状态", "命中组", "回踩偏离%", "阶段涨幅%", "涨停次数", "回调交易日", "评分"],
   single_yang: ["代码", "名称", "最新价", "总市值(亿)", "状态", "运行模式", "形态分级", "MA20形态", "MA20_5日斜率%", "MA20_20日涨幅%", "首阳日", "横盘根数", "横盘缩量比", "突破幅度%", "评分"],
+  ma520: ["代码", "名称", "最新价", "总市值(亿)", "状态", "小K根数", "偏离%", "MA5", "MA20", "下跌幅度%", "大阴日", "评分"],
 };
 
 const FILE_LABELS = {
   expma: "EXPMA",
   single_yang: "单阳不破",
+  ma520: "520战法",
 };
 
 const form = document.getElementById("scan-form");
@@ -15,8 +17,9 @@ const pageSize = 12;
 const view = {
   expma: { page: 1, selected: -1 },
   single_yang: { page: 1, selected: -1 },
+  ma520: { page: 1, selected: -1 },
 };
-let results = { expma: [], single_yang: [], files: {} };
+let results = { expma: [], single_yang: [], ma520: [], files: {} };
 let pollTimer = 0;
 let resultTimer = 0;
 
@@ -113,8 +116,10 @@ function renderBoard(name) {
 function renderTables() {
   renderBoard("expma");
   renderBoard("single_yang");
+  renderBoard("ma520");
   document.getElementById("n-expma").textContent = (results.expma || []).length;
   document.getElementById("n-yang").textContent = (results.single_yang || []).length;
+  document.getElementById("n-ma520").textContent = (results.ma520 || []).length;
 }
 
 function renderStatus(status) {
@@ -138,6 +143,9 @@ function renderStatus(status) {
   }
   if (status.yang_count !== undefined) {
     document.getElementById("n-yang").textContent = status.yang_count;
+  }
+  if (status.ma520_count !== undefined) {
+    document.getElementById("n-ma520").textContent = status.ma520_count;
   }
   renderFiles(status.files || results.files || {});
   const running = status.state === "running";
@@ -191,7 +199,7 @@ form.addEventListener("submit", async (event) => {
   new FormData(form).forEach((value, key) => {
     data[key] = value;
   });
-  ["offline", "no_cache", "run_expma", "run_yang", "loose_low", "require_consol_adhesion"]
+  ["offline", "no_cache", "run_expma", "run_yang", "run_ma520", "loose_low", "require_consol_adhesion"]
     .forEach((key) => {
       data[key] = Boolean(form.elements[key] && form.elements[key].checked);
     });
@@ -209,8 +217,10 @@ form.addEventListener("submit", async (event) => {
   }
   view.expma.page = 1;
   view.single_yang.page = 1;
+  view.ma520.page = 1;
   view.expma.selected = -1;
   view.single_yang.selected = -1;
+  view.ma520.selected = -1;
   window.clearTimeout(pollTimer);
   window.clearInterval(resultTimer);
   poll();

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""命令行入口：一次取数，同时跑 EXPMA 回踩和单阳不破。"""
+"""命令行入口：一次取数，同时跑 EXPMA 回踩、单阳不破和 520 战法。"""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ from engine import execute, fresh_progress  # noqa: E402
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="复合选股：同一组行情同时跑 EXPMA 回踩和单阳不破")
+        description="复合选股：同一组行情同时跑 EXPMA 回踩、单阳不破和 520 战法")
     parser.add_argument("--source", choices=["baostock", "akshare", "web"],
                         default="baostock")
     parser.add_argument("--offline", action="store_true")
@@ -30,6 +30,12 @@ def main() -> int:
     parser.add_argument("--max-price", type=float, default=50)
     parser.add_argument("--no-expma", action="store_true")
     parser.add_argument("--no-yang", action="store_true")
+    parser.add_argument("--no-ma520", action="store_true")
+    parser.add_argument("--gap-max", type=float, default=2, help="520 偏离上限，单位百分点")
+    parser.add_argument("--big-body", type=float, default=-3, help="520 大阴实体阈值，单位百分点")
+    parser.add_argument("--decline-pct", type=float, default=8, help="520 下跌幅度下限，单位百分点")
+    parser.add_argument("--small-amp", type=float, default=3, help="520 小K振幅上限，单位百分点")
+    parser.add_argument("--small-chg", type=float, default=1.5, help="520 小K涨跌幅上限，单位百分点")
     parser.add_argument("--ema2-tol", type=float, default=0.02)
     parser.add_argument("--ema1-tol", type=float, default=0.01)
     parser.add_argument("--max-pullback", type=int, default=10)
@@ -52,9 +58,9 @@ def main() -> int:
     parser.add_argument("--require-consol-adhesion", action="store_true")
     parser.add_argument("--consol-adhesion-max", type=float, default=3)
     parser.add_argument("--min-score", type=float, default=60,
-                        help="EXPMA 与单阳不破的评分下限，低于此分不输出")
+                        help="三套策略的评分下限，低于此分不输出")
     args = parser.parse_args()
-    if args.no_expma and args.no_yang:
+    if args.no_expma and args.no_yang and args.no_ma520:
         print("至少保留一个策略", file=sys.stderr)
         return 2
 
@@ -68,6 +74,7 @@ def main() -> int:
         "max_price": args.max_price,
         "run_expma": not args.no_expma,
         "run_yang": not args.no_yang,
+        "run_ma520": not args.no_ma520,
         "expma": {
             "ema2_tol": args.ema2_tol,
             "ema1_tol": args.ema1_tol,
@@ -93,6 +100,14 @@ def main() -> int:
             "min_rise": args.yang_min_rise,
             "require_consol_adhesion": args.require_consol_adhesion,
             "consol_adhesion_max": args.consol_adhesion_max,
+            "min_score": args.min_score,
+        },
+        "ma520": {
+            "gap_max": args.gap_max,
+            "big_body": args.big_body,
+            "decline_pct": args.decline_pct,
+            "small_amp": args.small_amp,
+            "small_chg": args.small_chg,
             "min_score": args.min_score,
         },
     }

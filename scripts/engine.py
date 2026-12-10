@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-一次拉取股票列表和前复权日 K，同一份 bars 同时跑 EXPMA 回踩和单阳不破。
+一次拉取股票列表和前复权日 K，同一份 bars 同时跑 EXPMA 回踩、单阳不破和 520 战法。
 
 两套判定各自保留，结果分表写出，互不合并。
 """
@@ -25,6 +25,9 @@ from export_results import public_rows, write_table  # noqa: E402
 from strategies.expma import DEFAULT_CFG as EXPMA_DEFAULT  # noqa: E402
 from strategies.expma import FIELDS as EXPMA_FIELDS  # noqa: E402
 from strategies.expma import analyze as analyze_expma  # noqa: E402
+from strategies.ma520 import DEFAULT_CFG as MA520_DEFAULT  # noqa: E402
+from strategies.ma520 import FIELDS as MA520_FIELDS  # noqa: E402
+from strategies.ma520 import analyze as analyze_ma520  # noqa: E402
 from strategies.single_yang import DEFAULT_CFG as YANG_DEFAULT  # noqa: E402
 from strategies.single_yang import FIELDS as YANG_FIELDS  # noqa: E402
 from strategies.single_yang import analyze_all as analyze_yang  # noqa: E402
@@ -50,6 +53,7 @@ def fresh_progress() -> dict:
         "errors": 0,
         "expma_count": 0,
         "yang_count": 0,
+        "ma520_count": 0,
         "trade_day": "",
         "source": "",
         "files": {},
@@ -100,6 +104,7 @@ def build_job(raw: dict | None) -> dict:
     raw = raw or {}
     expma = _apply(EXPMA_DEFAULT, raw.get("expma"))
     yang = _apply(YANG_DEFAULT, raw.get("yang"))
+    ma520 = _apply(MA520_DEFAULT, raw.get("ma520"))
     source = str(raw.get("source") or "baostock")
     if source not in ("baostock", "akshare", "web"):
         source = "baostock"
@@ -111,13 +116,14 @@ def build_job(raw: dict | None) -> dict:
         max_px = EXPMA_DEFAULT["max_price"]
     refresh = _flag(raw.get("no_cache") or raw.get("refresh"))
     offline = _flag(raw.get("offline"))
-    for cfg in (expma, yang):
+    for cfg in (expma, yang, ma520):
         cfg["max_mktcap"] = max_cap
         cfg["max_price"] = max_px
         cfg["cache_hours"] = 0 if refresh else 20
     run_expma = _flag(raw.get("run_expma"), True)
     run_yang = _flag(raw.get("run_yang"), True)
-    if not run_expma and not run_yang:
+    run_ma520 = _flag(raw.get("run_ma520"), True)
+    if not run_expma and not run_yang and not run_ma520:
         raise ValueError("至少选择一个策略")
     limit = int(raw.get("limit") or 0)
     if limit < 0:
@@ -133,9 +139,11 @@ def build_job(raw: dict | None) -> dict:
         "max_price": max_px,
         "run_expma": run_expma,
         "run_yang": run_yang,
+        "run_ma520": run_ma520,
         "cache_hours": 0 if refresh else 20,
         "expma": expma,
         "yang": yang,
+        "ma520": ma520,
     }
 
 
@@ -241,6 +249,7 @@ class Runner:
         self.cancel = cancel or threading.Event()
         self.expma_rows: list[dict] = []
         self.yang_rows: list[dict] = []
+        self.ma520_rows: list[dict] = []
         self.files: dict = {}
         self.data_src = None
         self.stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -261,12 +270,14 @@ class Runner:
             self.progress.update(kwargs)
             self.progress["expma_count"] = len(self.expma_rows)
             self.progress["yang_count"] = len(self.yang_rows)
+            self.progress["ma520_count"] = len(self.ma520_rows)
 
     def snapshot_results(self) -> dict:
         with self._gate():
             return {
                 "expma": public_rows(self.expma_rows),
                 "single_yang": public_rows(self.yang_rows),
+                "ma520": public_rows(self.ma520_rows),
                 "files": dict(self.progress.get("files") or {}),
             }
 
@@ -283,8 +294,10 @@ class Runner:
         with self._gate():
             _sort_hits(self.expma_rows)
             _sort_hits(self.yang_rows)
+            _sort_hits(self.ma520_rows)
             expma_rows = list(self.expma_rows)
             yang_rows = list(self.yang_rows)
+            ma520_rows = list(self.ma520_rows)
         meta = {
             "scope": scope,
             "source": self.job.get("source"),
@@ -292,6 +305,7 @@ class Runner:
             "trade_day": self.progress.get("trade_day"),
             "expma": self.job.get("expma"),
             "yang": self.job.get("yang"),
+            "ma520": self.job.get("ma520"),
         }
         files: dict = {}
         if self.job.get("run_expma", True):
@@ -302,6 +316,10 @@ class Runner:
             files["single_yang"] = write_table(
                 OUT_DIR, f"single_yang_{self.stamp}", yang_rows,
                 YANG_FIELDS, "单阳不破", meta)
+        if self.job.get("run_ma520", True):
+            files["ma520"] = write_table(
+                OUT_DIR, f"ma520_{self.stamp}", ma520_rows,
+                MA520_FIELDS, "520战法", meta)
         composite_name = f"composite_{self.stamp}.json"
         with open(os.path.join(OUT_DIR, composite_name), "w", encoding="utf-8") as fh:
             json.dump({
@@ -309,6 +327,7 @@ class Runner:
                 "meta": meta,
                 "expma": public_rows(expma_rows),
                 "single_yang": public_rows(yang_rows),
+                "ma520": public_rows(ma520_rows),
             }, fh, ensure_ascii=False, indent=2)
         files["composite_json"] = composite_name
         self.files = files
@@ -372,6 +391,15 @@ class Runner:
                         if found:
                             with self._gate():
                                 self.yang_rows.extend(found)
+                    if job["run_ma520"]:
+                        try:
+                            item520 = analyze_ma520(stock, bars, job["ma520"])
+                        except Exception:  # noqa: BLE001
+                            errors += 1
+                            item520 = None
+                        if item520:
+                            with self._gate():
+                                self.ma520_rows.append(item520)
                 self.patch(current=i, cache_hits=cache_hits, errors=errors,
                            phase="扫描")
                 if ssrc is not None and i % 300 == 0:
@@ -388,8 +416,8 @@ class Runner:
                        cache_hits=cache_hits, errors=errors,
                        current=self.progress.get("current") or 0)
             self.log(
-                f"EXPMA {len(self.expma_rows)} 只，单阳不破 {len(self.yang_rows)} 行。"
-                "结果在 output/"
+                f"EXPMA {len(self.expma_rows)} 只，单阳不破 {len(self.yang_rows)} 行，"
+                f"520战法 {len(self.ma520_rows)} 只。结果在 output/"
             )
         finally:
             self._logout()
@@ -397,6 +425,7 @@ class Runner:
     def _sort_all(self) -> None:
         _sort_hits(self.expma_rows)
         _sort_hits(self.yang_rows)
+        _sort_hits(self.ma520_rows)
 
     def _prepare(self, job: dict):
         if job["offline"]:
