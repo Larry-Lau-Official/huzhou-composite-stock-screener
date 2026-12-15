@@ -63,7 +63,8 @@ Finds a stock after a decline led by a long bearish candle: several small candle
 5. MA20's change over the last five sessions is at most 0.3%, so the line is still flat or falling.
 6. On the session before the small candles, the MA5 gap to MA20 is at most 4%. The small candles have to form near the line. A name that is still 6–8 points away and then closes that gap during the small candles is removed.
 7. On the latest bar, MA5 is still below MA20, and the gap `(MA20 - MA5) / MA20` is greater than 0 and at most 2%.
-8. A pass starts at 60 points. Extra points apply when the small candles are at most 0.8 times the prior 20-day average volume, the signal day is bullish, or the close is back above MA5. Rows scored under 50 are omitted.
+8. The latest close is not above MA20. A close above the line is removed. A close on the line or still below it stays.
+9. A pass starts at 60 points. Extra points apply when the small candles are at most 0.8 times the prior 20-day average volume, the signal day is bullish, or the close is back above MA5. Rows scored under 50 are omitted.
 
 ## 2. Data source and compliance
 

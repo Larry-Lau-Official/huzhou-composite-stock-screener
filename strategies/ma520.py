@@ -131,6 +131,9 @@ def analyze(stock: dict, bars: list[dict], cfg: dict) -> dict | None:
     gap = (float(ma20[-1]) - float(ma5[-1])) / float(ma20[-1]) * 100.0
     if gap <= 0 or gap > cfg["gap_max"]:
         return None
+    # 收盘已经高于 20 日线就去掉；贴在线上或仍在下方的留下。
+    if close[-1] > float(ma20[-1]):
+        return None
 
     prior_vol = volume[start - 20:start]
     streak_vol = volume[start:]

@@ -182,23 +182,26 @@ async function refreshResults() {
   } catch (_err) {
     return false;
   }
-  if (!response.ok || seq !== resultSeq) return false;
+  if (!response.ok) return false;
   let payload;
   try {
     payload = await response.json();
   } catch (_err) {
     return false;
   }
-  if (seq !== resultSeq) return false;
-  // 扫描结束前发出的空响应会晚到，不能把已经写好的表格盖掉。
-  if (lastStatus && !matchesStatus(payload, lastStatus) && tally(payload).expma + tally(payload).yang + tally(payload).ma520 === 0) {
-    const expected = (lastStatus.expma_count || 0) + (lastStatus.yang_count || 0) + (lastStatus.ma520_count || 0);
-    if (expected > 0) return false;
-  }
+  const finished = lastStatus && lastStatus.state && lastStatus.state !== "running";
+  const expected = finished
+    ? (lastStatus.expma_count || 0) + (lastStatus.yang_count || 0) + (lastStatus.ma520_count || 0)
+    : 0;
+  const got = tally(payload).expma + tally(payload).yang + tally(payload).ma520;
+  // 结束前发出的空响应会晚到。扫描已经结束且应有结果时，空响应不能盖掉表格。
+  if (finished && expected > 0 && got === 0) return false;
+  // 更新的请求还在飞，但这份已经和结束时的数量对上，先画出来。
+  if (seq !== resultSeq && !(finished && matchesStatus(payload, lastStatus))) return false;
   results = payload;
   renderTables();
   renderFiles(results.files || {});
-  return matchesStatus(payload, lastStatus);
+  return !finished || matchesStatus(payload, lastStatus);
 }
 
 async function poll(gen) {
@@ -223,9 +226,11 @@ async function poll(gen) {
   }
   window.clearInterval(resultTimer);
   resultTimer = 0;
-  let shown = await refreshResults();
-  if (gen !== scanGen) return;
-  if (!shown) shown = await refreshResults();
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const shown = await refreshResults();
+    if (gen !== scanGen || shown) return;
+    await new Promise((resolve) => window.setTimeout(resolve, 400));
+  }
 }
 
 async function applyDefaults() {
@@ -272,6 +277,8 @@ form.addEventListener("submit", async (event) => {
   view.expma.selected = -1;
   view.single_yang.selected = -1;
   view.ma520.selected = -1;
+  results = { expma: [], single_yang: [], ma520: [], files: {} };
+  renderTables();
   scanGen += 1;
   const gen = scanGen;
   window.clearTimeout(pollTimer);
