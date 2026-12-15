@@ -6,6 +6,7 @@ import json
 import mimetypes
 import os
 import re
+import socket
 import sys
 import threading
 import webbrowser
@@ -341,13 +342,24 @@ class Handler(BaseHTTPRequestHandler):
         self._json(200, {"ok": True})
 
 
+class ExclusiveServer(ThreadingHTTPServer):
+    """独占端口。Windows 上默认的地址复用会让新旧两个窗口同时听 8765，扫描仍跑在旧进程里。"""
+
+    allow_reuse_address = False
+
+    def server_bind(self) -> None:
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def serve(port: int, open_browser: bool) -> None:
     os.makedirs(OUT_DIR, exist_ok=True)
     server = None
     bound = port
     for candidate in range(port, port + 10):
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", candidate), Handler)
+            server = ExclusiveServer(("127.0.0.1", candidate), Handler)
             bound = candidate
             break
         except OSError:
@@ -356,6 +368,8 @@ def serve(port: int, open_browser: bool) -> None:
         raise SystemExit(f"127.0.0.1:{port} 起的端口都占用了")
     url = f"http://127.0.0.1:{bound}/"
     print(f"胡诌复合选股已在本机打开：{url}", flush=True)
+    if bound != port:
+        print(f"{port} 上还有一个更早的选股窗口。这次请用 {url}", flush=True)
     print("只监听 127.0.0.1，关闭这个窗口即停止。", flush=True)
     if open_browser:
         threading.Timer(0.4, lambda: webbrowser.open(url)).start()
